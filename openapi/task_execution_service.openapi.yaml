@@ -421,15 +421,20 @@ components:
             runner will record error exit codes, but will continue on to the next
             tesExecutor.
 
-            Setting `ignore_error` to `True` is equivalent to setting
-            `success_exit_codes` to `"*"`: any exit code of this executor
-            counts as successful. If `success_exit_codes` is set, it takes
-            precedence and `ignore_error` is ignored.
+            For an executor that exits, setting `ignore_error` to `True` is
+            equivalent to setting `success_exit_codes` to `"*"`: any exit code
+            of this executor counts as successful. If `success_exit_codes` is
+            set, it takes precedence and `ignore_error` is ignored.
         success_exit_codes:
           description: |-
             Exit codes that indicate a successful execution of this executor.
             Either a non-empty array of distinct integers, or the string `"*"`
-            to treat any exit code as successful.
+            to treat any exit code as successful. Example:
+            ```
+            {
+              "success_exit_codes" : [0, 1]
+            }
+            ```
 
             If the executor exits with an exit code that is not accepted by this
             field, no further executors are started and the task transitions to
@@ -442,21 +447,19 @@ components:
             `"*"` when `ignore_error` is `True`, and to `[0]` otherwise.
             If this field is set, it takes precedence over `ignore_error`.
 
-            Servers implementing an earlier version of this specification ignore
-            this field. Clients that need consistent behavior across such servers
-            can additionally set `ignore_error` to `True` and check
-            `tesExecutorLog.exit_code` themselves.
+            Servers implementing an earlier version of this specification may
+            ignore or reject this field. On servers that ignore it, clients can
+            additionally set `ignore_error` to `True` and check
+            `tesExecutorLog.exit_code` themselves to reach the same verdict on
+            success. Note that such servers then run the subsequent executors
+            even if the exit code is not accepted.
 
-            This field only applies to executors that exit. It does not change
-            the state of a task whose executor is stopped by the system or
-            by the user (see `tesState`).
-
-            Example:
-            ```
-            {
-              "success_exit_codes" : [0, 1]
-            }
-            ```
+            This field only applies to executors that exit. Executors that fail
+            without an exit code (for example, because their image cannot be
+            pulled), and tasks that are canceled or preempted, are not affected
+            by it. Whether an executor terminated by a signal or by a resource
+            limit (for example, an out-of-memory kill) is reported with an exit
+            code, and with which one, is implementation-defined.
           oneOf:
           - type: array
             minItems: 1
