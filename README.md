@@ -326,7 +326,7 @@ GET /ga4gh/tes/v1/tasks/task-1234?view=FULL
       "stdin": "/data/file1",
       "stdout": "/tmp/stdout.log",
       "stderr": "/tmp/stderr.log",
-      "ignore_error": true
+      "success_exit_codes": [0]
     }
   ],
   "volumes": [
