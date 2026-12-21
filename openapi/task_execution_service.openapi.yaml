@@ -412,11 +412,65 @@ components:
             "HMMERDB" : "/data/hmmer"
         ignore_error:
           type: boolean
+          deprecated: true
           description: |-
+            DEPRECATED: Use `success_exit_codes: "*"` instead.
+
             Default behavior of running an array of executors is that execution
             stops on the first error. If `ignore_error` is `True`, then the
             runner will record error exit codes, but will continue on to the next
             tesExecutor.
+
+            For an executor that exits with an exit code, setting `ignore_error`
+            to `True` is equivalent to setting `success_exit_codes` to `"*"`:
+            any exit code of this executor counts as successful. If
+            `success_exit_codes` is set, `ignore_error` has no effect.
+        success_exit_codes:
+          description: |-
+            Exit codes that indicate a successful execution of this executor.
+            Either a non-empty array of distinct integers, or the string `"*"`
+            to treat any exit code as successful. Example:
+            ```
+            {
+              "success_exit_codes" : [0, 1]
+            }
+            ```
+
+            If the executor exits with an exit code that is not accepted by this
+            field, no further executors are started and the task transitions to
+            `EXECUTOR_ERROR`.
+
+            Regardless of this setting, the actual exit code of the executor
+            must be recorded in `tesExecutorLog.exit_code`.
+
+            If this field is not set, the executor behaves as if it were set to
+            `"*"` when `ignore_error` is `True`, and to `[0]` otherwise.
+            If this field is set, `ignore_error` has no effect.
+
+            Servers implementing an earlier version of this specification may
+            ignore or reject this field. On servers that ignore it, clients can
+            additionally set `ignore_error` to `True` and check
+            `tesExecutorLog.exit_code` themselves to reach the same verdict on
+            success. Note that such servers then run the subsequent executors
+            even if the exit code is not accepted.
+
+            This field applies to every exit code recorded for an executor.
+            Whether an executor that cannot be started (for example, because
+            its image cannot be pulled) or that is terminated by a signal or a
+            resource limit (for example, an out-of-memory kill) is recorded
+            with an exit code, and with which one, is implementation-defined.
+            Canceled and preempted tasks are not affected by this field.
+          oneOf:
+          - type: array
+            minItems: 1
+            uniqueItems: true
+            items:
+              type: integer
+              format: int32
+          - type: string
+            enum:
+            - "*"
+          example: [0, 1]
       description: Executor describes a command to be executed, and its environment.
     tesExecutorLog:
       required:
@@ -732,10 +786,11 @@ components:
          - `PAUSED`: The task is paused. The reasons for this would be tied to
           the specific system running the job. An implementation may have the ability
           to pause a task, but this is not required.
-         - `COMPLETE`: The task has completed running. Executors have exited without error
-        and output files have been successfully uploaded.
-         - `EXECUTOR_ERROR`: The task encountered an error in one of the Executor processes. Generally,
-        this means that an Executor exited with a non-zero exit code.
+         - `COMPLETE`: The task has completed running. All Executors have exited with an exit code
+        accepted by their `success_exit_codes` and output files have been successfully uploaded.
+         - `EXECUTOR_ERROR`: The task encountered an error in one of the Executor processes. This
+        includes, in particular, an Executor exiting with an exit code that is not accepted by
+        its `success_exit_codes`.
          - `SYSTEM_ERROR`: The task was stopped due to a system error, but not from an Executor,
         for example an upload failed due to network issues, the worker's ran out
         of disk space, etc.
